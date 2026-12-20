@@ -11,23 +11,25 @@ function tex(c: HTMLCanvasElement, repeatX = 1, repeatY = 1, srgb = true): THREE
   return t;
 }
 
-/** Soft noise speckle over a base colour: concrete, asphalt, plaster. */
+/**
+ * Road-96-style surface: flat colour with a very soft vertical gradient and a few
+ * large, faint colour patches. No grain, no grime (see docs/ART_STYLE.md).
+ */
 export function noiseTexture(base: string, amount: number, seed: number, size = 256, repeat = 1): THREE.CanvasTexture {
   const c = makeCanvas(size, size);
   const g = ctx2d(c);
+  const grad = g.createLinearGradient(0, 0, 0, size);
+  grad.addColorStop(0, 'rgba(255,255,255,0.10)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.10)');
   g.fillStyle = base;
   g.fillRect(0, 0, size, size);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
   const r = mulberry32(seed);
-  for (let i = 0; i < size * size * 0.18; i++) {
-    const v = Math.floor(r() * 255);
-    g.fillStyle = `rgba(${v},${v},${v},${r() * amount})`;
-    g.fillRect(Math.floor(r() * size), Math.floor(r() * size), 1 + Math.floor(r() * 2), 1 + Math.floor(r() * 2));
-  }
-  // faint stains
-  for (let i = 0; i < 14; i++) {
-    g.fillStyle = `rgba(0,0,0,${0.02 + r() * 0.05})`;
+  for (let i = 0; i < 5; i++) {
+    g.fillStyle = `rgba(${r() > 0.5 ? '255,235,210' : '60,40,90'},${0.025 + r() * amount * 0.12})`;
     g.beginPath();
-    g.ellipse(r() * size, r() * size, 10 + r() * 40, 6 + r() * 30, r() * 3, 0, Math.PI * 2);
+    g.ellipse(r() * size, r() * size, 40 + r() * 90, 30 + r() * 70, r() * 3, 0, Math.PI * 2);
     g.fill();
   }
   return tex(c, repeat, repeat);
@@ -46,7 +48,20 @@ export interface FacadeOpts {
   clutter?: boolean;
 }
 
-/** Building facade with a window grid, some windows lit. Wall texture baked in. */
+function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+/**
+ * Stylised facade: flat wall colour, soft vertical gradient, simple rounded
+ * windows (glowing warm or deep teal glass), chunky sills and shutters.
+ */
 export function facadeTexture(o: FacadeOpts): THREE.CanvasTexture {
   const W = 512;
   const H = 512;
@@ -55,67 +70,74 @@ export function facadeTexture(o: FacadeOpts): THREE.CanvasTexture {
   const r = mulberry32(o.seed);
   g.fillStyle = o.base;
   g.fillRect(0, 0, W, H);
-  // plaster noise
-  for (let i = 0; i < 9000; i++) {
-    g.fillStyle = `rgba(${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 255 : 0},${r() * 0.05})`;
-    g.fillRect(r() * W, r() * H, 2, 2);
-  }
-  // streaks under windows
+  const wall = g.createLinearGradient(0, 0, 0, H);
+  wall.addColorStop(0, 'rgba(255,230,200,0.16)');
+  wall.addColorStop(1, 'rgba(70,30,90,0.22)');
+  g.fillStyle = wall;
+  g.fillRect(0, 0, W, H);
   const cw = W / o.cols;
   const rh = H / o.rows;
+  // floor bands: slightly lighter plinth lines
+  g.fillStyle = 'rgba(255,240,220,0.13)';
+  for (let y = 1; y < o.rows; y++) g.fillRect(0, y * rh - 5, W, 8);
+  const shutterCols = ['#d94f6a', '#2fa9a0', '#f2b441', '#6b5bd2'];
   for (let y = 0; y < o.rows; y++) {
     for (let x = 0; x < o.cols; x++) {
       const wx = x * cw + cw * 0.2;
       const wy = y * rh + rh * 0.2;
       const ww = cw * 0.6;
-      const wh = rh * 0.55;
+      const wh = rh * 0.56;
       const lit = r() < o.lit;
-      g.fillStyle = 'rgba(0,0,0,0.18)';
-      g.fillRect(wx + 3, wy + wh, ww - 6, rh * 0.28);
+      if (r() < 0.35) {
+        // painted shutters, accent colour
+        g.fillStyle = shutterCols[Math.floor(r() * shutterCols.length)]!;
+        roundRect(g, wx - ww * 0.22, wy - 2, ww * 0.2, wh + 4, 3);
+        g.fill();
+        roundRect(g, wx + ww * 1.02, wy - 2, ww * 0.2, wh + 4, 3);
+        g.fill();
+      }
       if (lit) {
-        const colour = r() < 0.7 ? o.warm ?? '#ffcf80' : o.cool ?? '#9fd0ff';
         const grad = g.createLinearGradient(0, wy, 0, wy + wh);
-        grad.addColorStop(0, colour);
-        grad.addColorStop(1, '#b58a45');
+        grad.addColorStop(0, o.warm ?? '#ffe08a');
+        grad.addColorStop(1, '#ff9a4d');
+        g.fillStyle = 'rgba(255,170,90,0.22)'; // soft halo
+        roundRect(g, wx - 6, wy - 6, ww + 12, wh + 12, 10);
+        g.fill();
         g.fillStyle = grad;
       } else {
-        g.fillStyle = r() < 0.5 ? '#14202b' : '#1b2a36';
+        const grad = g.createLinearGradient(0, wy, 0, wy + wh);
+        grad.addColorStop(0, '#3f6a86');
+        grad.addColorStop(1, '#223a5c');
+        g.fillStyle = grad;
       }
-      g.fillRect(wx, wy, ww, wh);
-      // frame
+      roundRect(g, wx, wy, ww, wh, 5);
+      g.fill();
       g.strokeStyle = o.trim;
-      g.lineWidth = 3;
-      g.strokeRect(wx, wy, ww, wh);
-      g.beginPath();
-      g.moveTo(wx + ww / 2, wy);
-      g.lineTo(wx + ww / 2, wy + wh);
+      g.lineWidth = 5;
+      roundRect(g, wx, wy, ww, wh, 5);
       g.stroke();
-      // curtains / blinds
-      if (lit && r() < 0.5) {
-        g.fillStyle = 'rgba(40,20,10,0.35)';
-        g.fillRect(wx, wy, ww * (0.2 + r() * 0.3), wh);
-      }
-      // sill
       g.fillStyle = o.trim;
-      g.fillRect(wx - 3, wy + wh, ww + 6, 4);
+      g.fillRect(wx + ww / 2 - 2, wy, 4, wh);
+      g.fillRect(wx - 6, wy + wh, ww + 12, 7);
+      if (lit && r() < 0.45) {
+        g.fillStyle = 'rgba(120,40,70,0.38)'; // curtain
+        g.fillRect(wx + 2, wy + 2, ww * (0.18 + r() * 0.25), wh - 4);
+      }
       if (o.clutter && r() < 0.12) {
-        // hanging laundry
-        const colours = ['#c9553d', '#4a7fb0', '#d9c46a', '#e8e8e8'];
+        const colours = ['#e8546a', '#3fb5c8', '#ffd05a', '#f4efe6'];
         for (let i = 0; i < 3; i++) {
           g.fillStyle = colours[Math.floor(r() * colours.length)]!;
-          g.fillRect(wx + 4 + i * (ww / 3.2), wy + wh + 4, ww / 4, rh * 0.22);
+          roundRect(g, wx + 4 + i * (ww / 3.1), wy + wh + 10, ww / 4.2, rh * 0.24, 3);
+          g.fill();
         }
       }
       if (o.clutter && r() < 0.1) {
-        // AC unit
-        g.fillStyle = '#8b9299';
-        g.fillRect(wx + ww * 0.15, wy + wh + 6, ww * 0.7, rh * 0.18);
+        g.fillStyle = '#cfd6dc';
+        roundRect(g, wx + ww * 0.15, wy + wh + 10, ww * 0.7, rh * 0.18, 4);
+        g.fill();
       }
     }
   }
-  // floor bands
-  g.fillStyle = 'rgba(0,0,0,0.12)';
-  for (let y = 1; y < o.rows; y++) g.fillRect(0, y * rh - 2, W, 4);
   return tex(c, 1, 1);
 }
 
@@ -357,4 +379,19 @@ export function paperTexture(title: string): THREE.CanvasTexture {
   g.fillRect(14, 44, 228, 2);
   for (let i = 0; i < 18; i++) g.fillRect(16, 62 + i * 14, 70 + ((i * 53) % 150), 3);
   return tex(c);
+}
+
+/** Soft round particle sprite (steam, dust). */
+let dotCache: THREE.CanvasTexture | null = null;
+export function softDot(): THREE.CanvasTexture {
+  if (dotCache) return dotCache;
+  const c = makeCanvas(64, 64);
+  const g = ctx2d(c);
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  dotCache = new THREE.CanvasTexture(c);
+  return dotCache;
 }

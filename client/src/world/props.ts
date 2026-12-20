@@ -27,7 +27,7 @@ export function m(color: string, rough = 0.85, metal = 0.05): THREE.MeshStandard
   const k = `${color}|${rough}|${metal}`;
   let v = std.get(k);
   if (!v) {
-    v = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, flatShading: true });
+    v = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, flatShading: false });
     std.set(k, v);
   }
   return v;
@@ -74,7 +74,8 @@ export function addPlane(
   return mesh;
 }
 
-const BUILDING_BASES = ['#5d6c76', '#7d6b5c', '#4f5c68', '#86766a', '#645560', '#6a7466'];
+// Saturated, harmonious colour-blocked walls (Road-96-style palette, see docs/ART_STYLE.md)
+export const BUILDING_BASES = ['#e07a6b', '#4fa8b0', '#e9b44c', '#8a6fc4', '#f0d9b5', '#d4577f', '#5b8fd1'];
 
 export interface BuildingOpts {
   x: number;
@@ -101,17 +102,17 @@ export function addBuilding(ctx: BuildCtx, o: BuildingOpts): THREE.Mesh {
   const cols = Math.max(3, Math.round(faceWidth / 2.6));
   const facade = facadeTexture({
     base,
-    trim: '#2a2f35',
+    trim: '#3a2d4a',
     cols,
     rows: floors,
     lit: o.lit ?? 0.35,
     seed: o.seed * 7 + 1,
     clutter: o.clutter ?? true,
   });
-  const side = new THREE.MeshStandardMaterial({ map: noiseTexture(base, 0.25, o.seed, 128, 2), roughness: 0.95, flatShading: true });
-  const front = new THREE.MeshStandardMaterial({ map: facade, roughness: 0.9, flatShading: true });
+  const side = new THREE.MeshStandardMaterial({ map: noiseTexture(base, 0.25, o.seed, 128, 2), roughness: 0.95, flatShading: false });
+  const front = new THREE.MeshStandardMaterial({ map: facade, roughness: 0.9, flatShading: false });
   // BoxGeometry material order: +x, -x, +y, -y, +z, -z
-  const roof = m('#2b2f34', 0.95);
+  const roof = m('#4a3d5c', 0.9);
   const mats: THREE.Material[] = [side, side, roof, side, side, side];
   const idx = { px: 0, nx: 1, pz: 4, nz: 5 }[o.face];
   mats[idx] = front;
@@ -130,7 +131,7 @@ export function addBuilding(ctx: BuildCtx, o: BuildingOpts): THREE.Mesh {
   const ant = addBox(ctx, o.x + (r() - 0.5) * o.w * 0.6, o.h, o.z + (r() - 0.5) * o.d * 0.6, 0.08, 3 + r() * 3, 0.08, m('#202428'), { shadow: false });
   ant.name = 'antenna';
   // parapet
-  addBox(ctx, o.x, o.h, o.z, o.w + 0.3, 0.5, o.d + 0.3, m('#30353b'), { shadow: false });
+  addBox(ctx, o.x, o.h, o.z, o.w + 0.3, 0.5, o.d + 0.3, m('#4a3d5c'), { shadow: false });
 
   if (o.shop) {
     const tex = shopTexture(o.shop.label, o.shop.bg, o.shop.fg, o.seed + 3);
@@ -244,7 +245,7 @@ export function addNoodleCart(ctx: BuildCtx, x: number, z: number, rotY: number)
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.95, 1.0), m('#a33a2a', 0.7));
   body.position.y = 0.75;
-  const top = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 1.1), m('#c8c8c0', 0.4, 0.5));
+  const top = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 1.1), m('#b9b2c4', 0.7, 0.05));
   top.position.y = 1.26;
   g.add(body, top);
   for (const sx of [-0.9, 0.9]) {

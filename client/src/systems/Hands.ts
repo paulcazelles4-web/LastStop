@@ -2,30 +2,47 @@ import * as THREE from 'three';
 
 export type HandsMode = 'hidden' | 'reach' | 'phone' | 'give';
 
-const SKIN = '#c99977';
+const SKIN = '#d9a07c';
+const SLEEVE = '#3d8fa8';
 
+function capsule(r: number, len: number, mat: THREE.Material): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 10), mat);
+  m.renderOrder = 10;
+  return m;
+}
+
+/**
+ * Rounded, stylised hand (Road-96-style): soft palm, four capsule fingers, a
+ * thumb and a sleeved forearm. Built pointing down -Z so it reaches forward.
+ */
 function makeHand(side: 1 | -1): THREE.Group {
   const g = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.8, flatShading: true });
-  const sleeve = new THREE.MeshStandardMaterial({ color: '#3b4654', roughness: 0.9, flatShading: true });
-  const fore = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.42), sleeve);
-  fore.position.set(0, 0, 0.1);
-  const wrist = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.07), skin);
-  wrist.position.set(0, 0, -0.14);
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.03, 0.1), skin);
-  palm.position.set(0, 0, -0.2);
-  g.add(fore, wrist, palm);
+  const skin = new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.75 });
+  const sleeve = new THREE.MeshStandardMaterial({ color: SLEEVE, roughness: 0.85 });
+  const fore = capsule(0.05, 0.3, sleeve);
+  fore.rotation.x = Math.PI / 2;
+  fore.position.set(0, 0, 0.16);
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.012, 6, 14), skin);
+  cuff.position.set(0, 0, 0.0);
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), skin);
+  palm.scale.set(1.05, 0.55, 1.05);
+  palm.position.set(0, 0, -0.07);
+  palm.renderOrder = 10;
+  g.add(fore, cuff, palm);
+  const lens = [0.062, 0.072, 0.068, 0.054];
   for (let i = 0; i < 4; i++) {
-    const f = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.022, 0.075), skin);
-    f.position.set(-0.034 + i * 0.023, 0, -0.29);
+    const f = capsule(0.0105, lens[i]!, skin);
+    f.rotation.x = Math.PI / 2 + 0.1;
+    f.position.set(-0.036 + i * 0.024, -0.004, -0.15 - lens[i]! * 0.3);
     g.add(f);
   }
-  const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.022, 0.06), skin);
-  thumb.position.set(side * -0.06, -0.005, -0.22);
-  thumb.rotation.y = side * 0.5;
+  const thumb = capsule(0.0125, 0.045, skin);
+  thumb.rotation.set(Math.PI / 2, 0, side * 0.9);
+  thumb.position.set(side * -0.058, -0.004, -0.09);
   g.add(thumb);
   g.traverse((c) => {
-    (c as THREE.Mesh).renderOrder = 10;
+    (c as THREE.Mesh).castShadow = false;
+    (c as THREE.Mesh).frustumCulled = false;
   });
   return g;
 }
@@ -47,18 +64,19 @@ export class Hands {
   constructor(camera: THREE.Camera) {
     this.group.add(this.right, this.left);
     this.phone = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.012, 0.15), new THREE.MeshStandardMaterial({ color: '#15181c', roughness: 0.4 }));
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.065, 0.14), new THREE.MeshBasicMaterial({ color: '#7fd6ff', toneMapped: false }));
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.01, 0.145), new THREE.MeshStandardMaterial({ color: '#2a1d4a', roughness: 0.35 }));
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.062, 0.128), new THREE.MeshBasicMaterial({ color: '#ffb36b', toneMapped: false }));
     screen.rotation.x = -Math.PI / 2;
-    screen.position.y = 0.0075;
+    screen.position.y = 0.0055;
     this.phone.add(body, screen);
     this.right.add(this.phone);
-    this.phone.position.set(0, 0.03, -0.2);
+    this.phone.position.set(-0.03, 0.045, -0.12);
     this.phone.visible = false;
     camera.add(this.group);
-    this.group.traverse((c) => {
-      (c as THREE.Mesh).frustumCulled = false;
-    });
+    // A little light so the hands read well in the dusk grade
+    const light = new THREE.PointLight('#ffd2a8', 1.4, 2, 1.5);
+    light.position.set(0.1, 0.1, -0.1);
+    this.group.add(light);
     this.apply(1);
   }
 
@@ -83,9 +101,7 @@ export class Hands {
   update(dt: number): void {
     this.t += dt;
     this.timer += dt;
-    if (this.mode === 'reach' && this.timer > this.holdUntil) {
-      this.mode = 'hidden';
-    }
+    if (this.mode === 'reach' && this.timer > this.holdUntil) this.mode = 'hidden';
     this.apply(Math.min(1, dt * 9));
   }
 
@@ -101,16 +117,17 @@ export class Hands {
     const breathe = Math.sin(this.t * 1.6) * 0.004;
     switch (this.mode) {
       case 'reach':
-        tg.rp.set(0.12, -0.14 + breathe, -0.3);
-        tg.rr.set(0.15, 0.1, 0);
+        tg.rp.set(0.14, -0.13 + breathe, -0.32);
+        tg.rr.set(0.12, 0.12, 0);
         tg.lp.set(-0.4, -0.5, -0.1);
         tg.lr.set(0, 0, 0);
         break;
       case 'phone':
-        tg.rp.set(0.14, -0.2 + breathe, -0.28);
-        tg.rr.set(0.85, -0.1, 0);
-        tg.lp.set(-0.12, -0.24, -0.26);
-        tg.lr.set(0.9, 0.2, 0);
+        // both hands cupped low, holding the phone whose screen is shown in the UI
+        tg.rp.set(0.2, -0.27 + breathe, -0.36);
+        tg.rr.set(0.55, -0.35, 0.05);
+        tg.lp.set(0.06, -0.3 + breathe, -0.34);
+        tg.lr.set(0.5, 0.45, -0.05);
         break;
       case 'give':
         tg.rp.set(0.05, -0.15, -0.4);
@@ -119,17 +136,17 @@ export class Hands {
         tg.lr.set(0, 0, 0);
         break;
       default:
-        // out of frame, below the view
-        tg.rp.set(0.22, -0.75, -0.1);
+        tg.rp.set(0.22, -0.8, -0.1);
         tg.rr.set(0.3, 0, 0);
-        tg.lp.set(-0.22, -0.75, -0.1);
+        tg.lp.set(-0.22, -0.8, -0.1);
         tg.lr.set(0.3, 0, 0);
     }
     this.right.position.lerp(tg.rp, k);
     this.left.position.lerp(tg.lp, k);
-    this.right.rotation.x += (tg.rr.x - this.right.rotation.x) * k;
-    this.right.rotation.y += (tg.rr.y - this.right.rotation.y) * k;
-    this.left.rotation.x += (tg.lr.x - this.left.rotation.x) * k;
-    this.left.rotation.y += (tg.lr.y - this.left.rotation.y) * k;
+    for (const [hand, r] of [[this.right, tg.rr], [this.left, tg.lr]] as const) {
+      hand.rotation.x += (r.x - hand.rotation.x) * k;
+      hand.rotation.y += (r.y - hand.rotation.y) * k;
+      hand.rotation.z += (r.z - hand.rotation.z) * k;
+    }
   }
 }

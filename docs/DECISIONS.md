@@ -21,6 +21,7 @@ Legend: **VALIDATED** (given by the project owner, foundation of the universe) /
 - Zone-specific media with contradictory versions of events.
 - Economy: money, purchases, food, transport, lodging, documents, black-market services, information.
 - Full decision history (not a morality score): promises, lies, deaths, betrayals, evidence, relations, etc. Many endings, determined by accumulated state, extensible without rewriting.
+- **Art direction: graphics must match Road 96's style exactly** (stylised low-poly, flat saturated colours, gradient dusk skies, golden-hour lighting, rounded characters, bloom + colour grade). Original assets only. See `docs/ART_STYLE.md`.
 - Player can die; death can be permanent.
 - Debug tools for narrative state, branches, reproducible scenarios.
 
@@ -35,7 +36,9 @@ Legend: **VALIDATED** (given by the project owner, foundation of the universe) /
 
 ## PENDING (questions for the owner)
 
-1. Names and exact identity of the 7 zones (working names above).
-2. Protagonist's and sister's names (working names: Eli and Mira).
-3. Tone preference: bleak realism vs. slightly stylized dark humor (Road 96 mixes both).
-4. Should the sister's playable sequences be a mid-game or late-game feature?
+See `docs/NARRATIVE_OPTIONS.md` for options with trade-offs:
+1. Journey structure between zones (route-of-stops vs open zones vs fixed chapters).
+2. Tone (dark realism with warmth vs Road 96-like satirical mix).
+3. How the sister's offscreen life is handled before playable interludes exist.
+4. Names and identities of the 7 zones and of the siblings (all working names).
+5. Death permanence (soft vs hard).

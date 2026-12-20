@@ -17,6 +17,7 @@ export * from './items';
 export * from './events';
 export * from './endings';
 export * from './newGame';
+export * from './documents';
 
 /** Every dialogue graph, keyed by id. Add new graphs here. */
 export const DIALOGUES: Record<string, DialogueGraph> = {

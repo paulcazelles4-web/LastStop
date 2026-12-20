@@ -197,8 +197,8 @@ export class GameAudio {
   }
 
   /** Spoken announcement using the browser's speech synthesis, with a chime first. */
-  announce(text: string, onEnd?: () => void): void {
-    this.chime();
+  announce(text: string, onEnd?: () => void, chime = true): void {
+    if (chime) this.chime();
     const synth = window.speechSynthesis;
     if (!this.settings.voice || !synth || typeof SpeechSynthesisUtterance === 'undefined') {
       window.setTimeout(() => onEnd?.(), Math.min(9000, 1500 + text.length * 55));

@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 
+/**
+ * Road-96-style characters: stylised, rounded limbs (capsules), slightly big
+ * head, minimal face (dot eyes + small nose), saturated clothing.
+ * Original design, see docs/ART_STYLE.md.
+ */
 export interface HumanoidOpts {
   skin: string;
   shirt: string;
   pants: string;
   hair: string;
-  /** Visual accessories. */
   hat?: 'cap' | 'bureau' | 'none';
   jacket?: string;
   scarf?: string;
@@ -21,24 +25,31 @@ export interface HumanoidRig {
   armR: THREE.Group;
   head: THREE.Group;
   torso: THREE.Mesh;
-  /** Cable-tie / cuff marker shown on wrists when cuffed. */
   cuffs: THREE.Mesh;
 }
 
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
-function mat(color: string, rough = 0.9): THREE.MeshStandardMaterial {
+function mat(color: string, rough = 0.72): THREE.MeshStandardMaterial {
   const key = `${color}|${rough}`;
   let m = matCache.get(key);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.02, flatShading: true });
+    m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.0, flatShading: false });
     matCache.set(key, m);
   }
   return m;
 }
 
-function box(w: number, h: number, d: number, color: string, y = 0, x = 0, z = 0): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
+function capsule(r: number, len: number, color: string, x = 0, y = 0, z = 0): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 10), mat(color));
   m.position.set(x, y, z);
+  m.castShadow = true;
+  return m;
+}
+
+function ball(r: number, color: string, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat(color));
+  m.position.set(x, y, z);
+  m.scale.set(sx, sy, sz);
   m.castShadow = true;
   return m;
 }
@@ -47,23 +58,25 @@ export function createHumanoid(o: HumanoidOpts): HumanoidRig {
   const group = new THREE.Group();
   const body = new THREE.Group();
   group.add(body);
-  const scale = o.height ?? 1;
-  body.scale.setScalar(scale);
+  body.scale.setScalar(o.height ?? 1);
 
   const top = o.jacket ?? o.shirt;
-  const torso = box(0.44, 0.6, 0.25, top, 1.22);
+  // rounded torso (tapered capsule)
+  const torso = capsule(0.2, 0.34, top, 0, 1.22, 0);
+  torso.scale.set(1.12, 1, 0.82);
   body.add(torso);
-  if (o.jacket) {
-    // shirt collar peek
-    body.add(box(0.2, 0.08, 0.26, o.shirt, 1.5));
+  if (o.scarf) {
+    const s = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.055, 8, 16), mat(o.scarf));
+    s.rotation.x = Math.PI / 2;
+    s.position.set(0, 1.52, 0);
+    body.add(s);
   }
-  if (o.scarf) body.add(box(0.26, 0.1, 0.28, o.scarf, 1.53));
 
   const makeLeg = (side: number) => {
     const g = new THREE.Group();
     g.position.set(side * 0.11, 0.92, 0);
-    g.add(box(0.18, 0.9, 0.2, o.pants, -0.45));
-    g.add(box(0.2, 0.08, 0.3, '#16181b', -0.9, 0, 0.04));
+    g.add(capsule(0.085, 0.6, o.pants, 0, -0.47, 0));
+    g.add(ball(0.1, '#2b2433', 0, -0.9, 0.04, 1, 0.7, 1.5));
     body.add(g);
     return g;
   };
@@ -72,45 +85,52 @@ export function createHumanoid(o: HumanoidOpts): HumanoidRig {
 
   const makeArm = (side: number) => {
     const g = new THREE.Group();
-    g.position.set(side * 0.28, 1.47, 0);
-    g.add(box(0.12, 0.6, 0.13, top, -0.3));
-    g.add(box(0.1, 0.1, 0.11, o.skin, -0.64));
+    g.position.set(side * 0.27, 1.45, 0);
+    g.add(capsule(0.065, 0.38, top, 0, -0.27, 0));
+    g.add(ball(0.065, o.skin, 0, -0.6, 0));
     body.add(g);
     return g;
   };
   const armL = makeArm(-1);
   const armR = makeArm(1);
 
-  const cuffs = box(0.22, 0.04, 0.12, '#d8d8c8', -0.6, 0, 0);
+  const cuffs = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.015, 6, 12), mat('#e8e8dc'));
+  cuffs.position.set(0, -0.56, 0);
   cuffs.visible = false;
   armR.add(cuffs);
 
   const head = new THREE.Group();
-  head.position.set(0, 1.64, 0);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 8), mat(o.skin));
-  skull.castShadow = true;
-  head.add(skull);
-  head.add(box(0.05, 0.05, 0.05, o.skin, -0.01, 0, 0.12));
-  body.add(head);
+  head.position.set(0, 1.66, 0);
+  head.add(ball(0.15, o.skin, 0, 0, 0, 1, 1.06, 1));
+  // minimal face: dot eyes + tiny nose
+  head.add(ball(0.017, '#1d1424', -0.055, 0.015, 0.138));
+  head.add(ball(0.017, '#1d1424', 0.055, 0.015, 0.138));
+  head.add(ball(0.022, o.skin, 0, -0.03, 0.15, 1, 1, 1.2));
 
   const style = o.hairStyle ?? 'short';
   if (style !== 'none' && o.hat !== 'bureau') {
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.133, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(o.hair));
-    hair.position.y = 0.01;
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), mat(o.hair));
+    hair.position.set(0, 0.015, -0.01);
+    hair.castShadow = true;
     head.add(hair);
-    if (style === 'long') head.add(box(0.26, 0.28, 0.08, o.hair, -0.1, 0, -0.1));
+    if (style === 'long') head.add(capsule(0.1, 0.16, o.hair, 0, -0.11, -0.09));
   }
   if (o.hat === 'cap') {
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), mat('#2c3a4a'));
-    crown.position.y = 0.02;
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.168, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat('#2f8fa8'));
+    crown.position.y = 0.035;
     head.add(crown);
-    head.add(box(0.22, 0.02, 0.13, '#2c3a4a', 0.04, 0, 0.17));
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.018, 0.12), mat('#2f8fa8'));
+    brim.position.set(0, 0.05, 0.17);
+    head.add(brim);
   } else if (o.hat === 'bureau') {
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.1, 10), mat('#14171c'));
-    crown.position.y = 0.1;
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.11, 14), mat('#2a2f45'));
+    crown.position.y = 0.12;
     head.add(crown);
-    head.add(box(0.28, 0.02, 0.18, '#0c0e11', 0.05, 0, 0.1));
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.015, 14), mat('#1b1e30'));
+    brim.position.set(0, 0.07, 0.03);
+    head.add(brim);
   }
+  body.add(head);
 
   group.traverse((c) => {
     c.userData.humanoid = true;
