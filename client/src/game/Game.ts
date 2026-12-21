@@ -19,6 +19,7 @@ import {
 } from '@laststop/shared';
 import { GameAudio } from '../audio/Audio';
 import { Input } from '../core/Input';
+import { TouchControls } from '../ui/TouchControls';
 import { SaveManager, AUTOSAVE_SLOT, type PlayerSnapshot } from '../core/SaveManager';
 import { loadSettings, saveSettings, type Settings } from '../core/Settings';
 import { DebugPanel, type DebugHost } from '../debug/DebugPanel';
@@ -88,6 +89,7 @@ export class Game implements GameContext, DebugHost {
   private clickEl = h('div', 'click-to-play hidden', t('pause.click'));
   private pausedFrom: Mode = 'play';
   private expectUnlock = false;
+  private touch!: TouchControls;
   private afterDialogue: (() => void) | null = null;
   private dialogueLook = false;
   private scheduled: Pending[] = [];
@@ -122,6 +124,21 @@ export class Game implements GameContext, DebugHost {
     this.interaction = new InteractionSystem(this.camera);
     this.phone = new PhoneUI(() => this.state);
 
+    this.touch = new TouchControls(this.input, {
+      interact: () => {
+        if (this.mode === 'play' && this.interaction.useCurrent()) this.hands.reach(0.7);
+      },
+      phone: () => {
+        if (this.mode === 'play') this.openPhone();
+        else if (this.mode === 'phone') this.closePhone();
+      },
+      pause: () => {
+        if (this.mode === 'play' || this.mode === 'cutscene') this.openPause();
+      },
+      skip: () => {
+        if (this.announcement.active) this.speaking?.skip();
+      },
+    });
     this.menus = new Menus(
       {
         newGame: () => this.newGame(),
@@ -138,7 +155,7 @@ export class Game implements GameContext, DebugHost {
     );
     this.debug = new DebugPanel(this);
 
-    uiRoot.append(this.hud.el, this.dialogueUI.el, this.phone.el, this.reader.el, this.menus.el, this.clickEl, this.debug.el);
+    uiRoot.append(this.hud.el, this.dialogueUI.el, this.phone.el, this.reader.el, this.menus.el, this.clickEl, this.debug.el, this.touch.el);
     this.hud.setVisible(false);
 
     this.dialogueUI.onChoose = (id) => this.dialogueChoose(id);
@@ -821,6 +838,11 @@ export class Game implements GameContext, DebugHost {
     // click-to-play overlay when pointer lock was lost in a playable mode
     const needClick = (this.mode === 'play' || this.mode === 'cutscene') && !this.input.locked && !this.menus.open;
     this.clickEl.classList.toggle('hidden', !needClick);
+    document.getElementById('game')!.classList.toggle('is-touch', this.input.touchMode);
+    this.touch.setState(
+      this.menus.open ? 'off' : this.mode === 'play' || this.mode === 'cutscene' ? 'play' : this.mode === 'phone' ? 'phone' : 'off',
+      this.announcement.active,
+    );
 
     // triggers
     if (this.mode === 'play') {

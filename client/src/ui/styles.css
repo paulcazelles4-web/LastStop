@@ -141,3 +141,21 @@ button { font-family: inherit; cursor: pointer; }
 .debug textarea { width: 100%; height: 80px; background: #0a1a2a; color: #d9ffe9; border: 1px solid #346; font: 10px ui-monospace, monospace; user-select: text; }
 .debug .hist { max-height: 160px; overflow: auto; }
 .debug .bad { color: #ff8a8a; } .debug .ok { color: #8aff9c; }
+
+/* ---------- touch controls ---------- */
+.touch { position: absolute; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; touch-action: none; z-index: 60; }
+.touch .stick, .touch .tbtn { pointer-events: auto; touch-action: none; }
+.touch .stick { position: absolute; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); width: 128px; height: 128px; border-radius: 50%; background: rgba(255,255,255,.14); border: 3px solid rgba(255,255,255,.45); backdrop-filter: blur(2px); }
+.touch .stick.left { left: calc(28px + env(safe-area-inset-left, 0px)); }
+.touch .stick.right { right: calc(28px + env(safe-area-inset-right, 0px)); }
+.touch .knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: linear-gradient(180deg, #ffb36b, #ff5f8f); box-shadow: 0 3px 0 rgba(60,20,70,.6); }
+.touch .tbtn { position: absolute; min-width: 64px; height: 44px; padding: 0 14px; border: 0; border-radius: 22px; font: 900 14px/1 system-ui, sans-serif; letter-spacing: .08em; color: #fff; background: rgba(40,24,80,.72); box-shadow: 0 3px 0 rgba(0,0,0,.4); }
+.touch .tbtn.on { background: var(--pink, #ff5f8f); }
+.touch .tbtn.use { right: calc(180px + env(safe-area-inset-right, 0px)); bottom: calc(56px + env(safe-area-inset-bottom, 0px)); height: 60px; min-width: 76px; border-radius: 30px; background: linear-gradient(180deg, #ff9a52, #ff5f8f); }
+.touch .tbtn.run { left: calc(180px + env(safe-area-inset-left, 0px)); bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
+.touch .tbtn.phonebtn { right: calc(16px + env(safe-area-inset-right, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); }
+.touch .tbtn.pause { left: calc(16px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); min-width: 44px; padding: 0; }
+.touch .tbtn.skip { left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+.touch .hidden, .touch.hidden { display: none !important; }
+@media (max-height: 420px) { .touch .stick { width: 104px; height: 104px; bottom: 16px; } .touch .tbtn.use, .touch .tbtn.run { bottom: 28px; } }
+.is-touch .controls { display: none !important; }

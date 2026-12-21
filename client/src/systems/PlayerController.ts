@@ -47,6 +47,12 @@ export class PlayerController {
       const k = 0.0022 * this.sensitivity;
       this.yaw -= this.input.mouseDX * k;
       this.pitch -= this.input.mouseDY * k;
+      const tl = this.input.touchLook;
+      if (this.input.touchMode && (tl.x !== 0 || tl.y !== 0)) {
+        const rate = 2.4 * this.sensitivity;
+        this.yaw -= tl.x * rate * dt;
+        this.pitch -= tl.y * rate * 0.7 * dt;
+      }
       this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch));
     }
 
@@ -58,11 +64,16 @@ export class PlayerController {
       if (this.input.isDown('KeyA') || this.input.isDown('ArrowLeft')) moveX -= 1;
       if (this.input.isDown('KeyD') || this.input.isDown('ArrowRight')) moveX += 1;
     }
-    this.running = this.input.isDown('ShiftLeft') || this.input.isDown('ShiftRight');
+    if (!this.movementLocked && this.input.touchMode) {
+      moveX += this.input.touchMove.x;
+      moveZ += this.input.touchMove.y;
+    }
+    this.running = this.input.touchRun || this.input.isDown('ShiftLeft') || this.input.isDown('ShiftRight');
     const speed = this.running ? 5.2 : 3.1;
     const len = Math.hypot(moveX, moveZ);
-    const targetVX = len > 0 ? (moveX / len) * speed : 0;
-    const targetVZ = len > 0 ? (moveZ / len) * speed : 0;
+    const mag = Math.min(1, len);
+    const targetVX = len > 0 ? (moveX / len) * speed * mag : 0;
+    const targetVZ = len > 0 ? (moveZ / len) * speed * mag : 0;
     // rotate local move into world space
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);

@@ -6,6 +6,11 @@ export class Input {
   mouseDY = 0;
   /** Set by Game: when false, game keys are ignored (menus, typing in fields). */
   enabled = true;
+  /** Touch devices: on-screen sticks replace keyboard, mouse and pointer lock. */
+  touchMode = false;
+  touchMove = { x: 0, y: 0 };
+  touchLook = { x: 0, y: 0 };
+  touchRun = false;
 
   constructor(private target: HTMLElement) {
     window.addEventListener('keydown', (e) => {
@@ -43,7 +48,7 @@ export class Input {
   }
 
   get locked(): boolean {
-    return document.pointerLockElement === this.target;
+    return this.touchMode || document.pointerLockElement === this.target;
   }
 }
 
